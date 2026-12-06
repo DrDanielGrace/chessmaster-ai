@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en-GB">
+<head><meta charset="utf-8"><title>Chessmaster AI 2.0</title>
+<style>body{font-family:sans-serif;background:#161512;color:#e8e3d9;padding:16px}button{background:#7fa650;border:0;border-radius:8px;padding:10px 14px;font-weight:700;cursor:pointer}a{color:#9ccc65}</style>
+</head>
+<body>
+<h2>♞ Chessmaster AI 2.0</h2>
+<p><b>Phase 1:</b> independent practice board. No live help on human games.</p>
+<p>1. Start the app on your Mac:<br><code>npm run dev:all</code></p>
+<p>2. Then open the practice board:</p>
+<p><button id="open">Open practice board</button></p>
+<p style="font-size:12px;opacity:.7">The board runs at http://127.0.0.1:28510 (your machine only). The engine runs at 127.0.0.1:28511 with a private token.</p>
+<script>
+document.getElementById('open').onclick = () => chrome.tabs.create({ url: 'http://127.0.0.1:28510/' });
+</script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "name": "chessmaster-ai",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Chessmaster AI 2.0 — local-first chess coach (Phase 1)",
+  "type": "module",
+  "workspaces": ["apps/web", "packages/engine"],
+  "scripts": {
+    "install:all": "npm install --workspaces",
+    "dev:web": "npm run dev --workspace apps/web",
+    "build:web": "npm run build --workspace apps/web",
+    "engine": "node packages/engine/server.mjs",
+    "dev:all": "node scripts/dev-all.mjs",
+    "test:phase1": "node scripts/test-phase1.mjs && node scripts/test-engine.mjs",
+    "test:coach": "tsx scripts/test-coach.ts",
+    "test:extension": "node scripts/test-extension.mjs",
+    "test:all": "npm run test:phase1 && npm run test:coach && npm run test:extension",
+    "package:extension": "node scripts/package-extension.mjs"
+  }
+}
