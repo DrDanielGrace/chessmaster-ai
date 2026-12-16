@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Chess, Square } from 'chess.js';
 import Board, { type Arrow } from './components/Board';
 import ReviewPanel from './components/ReviewPanel';
@@ -79,6 +79,31 @@ export default function App() {
   const [previewFen, setPreviewFen] = useState<string | null>(null);
   const [retry, setRetry] = useState<RetryState | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [theme, setTheme] = useState<string>(() =>
+    typeof document !== 'undefined' ? document.documentElement.dataset.theme ?? 'dark' : 'dark');
+
+  useEffect(() => {
+    const onDoc = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setMenuOpen(false);
+    };
+    document.addEventListener('click', onDoc);
+    return () => document.removeEventListener('click', onDoc);
+  }, []);
+
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    document.documentElement.dataset.theme = next;
+    try {
+      localStorage.setItem('cg-theme', next);
+      const host = location.hostname;
+      const domain = host === 'creativegrace.tech' || host.endsWith('.creativegrace.tech')
+        ? '; Domain=.creativegrace.tech; Secure' : '';
+      document.cookie = `cg-theme=${next}; Path=/; Max-Age=31536000; SameSite=Lax${domain}`;
+    } catch { /* private mode */ }
+  };
 
   const chess = chessRef.current;
   const displayFen = previewFen ?? fen;
@@ -420,11 +445,61 @@ export default function App() {
   void PIECE_VALUE;
 
   return (
-    <div className="cm-root">
+    <>
+      <header className="cg-topbar">
+        <a className="tb-brand" href="../" aria-label="Creative Grace Game Lab">
+          <svg viewBox="0 0 64 64" width="28" height="28" role="img" aria-label="Creative Grace">
+            <defs>
+              <linearGradient id="cg-cobalt-grad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stopColor="#4168D6" /><stop offset="0.52" stopColor="#3557B7" /><stop offset="1" stopColor="#223B89" />
+              </linearGradient>
+              <linearGradient id="cg-gold-grad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stopColor="#FFD466" /><stop offset="1" stopColor="#E59822" />
+              </linearGradient>
+            </defs>
+            <rect x="4" y="4" width="56" height="56" rx="16" fill="url(#cg-cobalt-grad)" />
+            <rect x="4.5" y="4.5" width="55" height="55" rx="15.5" fill="none" stroke="#FFFFF5" strokeOpacity="0.24" />
+            <path d="M32 13 48.3 22.4v18.9L32 51 15.7 41.3V22.4Z" fill="#FFFFF5" fillOpacity="0.12" />
+            <g fill="none" stroke="#F4F1EB" strokeWidth="4" strokeLinecap="round">
+              <circle cx="21.5" cy="32" r="9" pathLength="360" strokeDasharray="290 70" transform="rotate(35 21.5 32)" />
+              <circle cx="42.5" cy="32" r="9" pathLength="360" strokeDasharray="275 85" transform="rotate(42.5 42.5 32)" />
+              <path d="M41 32h9" />
+            </g>
+            <path d="M44 4.5A10.5 10.5 0 0 1 54.5 15" fill="none" stroke="url(#cg-gold-grad)" strokeWidth="2.4" strokeLinecap="round" />
+            <circle cx="54.5" cy="15" r="3" fill="url(#cg-gold-grad)" />
+          </svg>
+          <span className="tb-wordmark">Creative Grace <span className="tb-pill">Game Lab · Chessmaster</span></span>
+        </a>
+        <div className="tb-right">
+          <a className="tb-link" href="../">Game Lab</a>
+          <div className="tb-menu" ref={menuRef}>
+            <button className="tb-universe-btn" onClick={() => setMenuOpen((o) => !o)} aria-expanded={menuOpen} aria-haspopup="true">
+              Universe ▾
+            </button>
+            {menuOpen && (
+              <div className="tb-menu-pop" role="menu">
+                <a href="https://creativegrace.tech"><span>Creative Grace</span><span className="host">creativegrace.tech</span></a>
+                <a href="https://aerospace.creativegrace.tech"><span>Aerospace</span><span className="host">aerospace</span></a>
+                <a href="https://game.creativegrace.tech"><span>Game Lab</span><span className="host">game</span></a>
+                <a href="https://software.creativegrace.tech"><span>Software</span><span className="host">software</span></a>
+                <a href="https://promise.creativegrace.tech"><span>Promise Grace</span><span className="host">promise</span></a>
+              </div>
+            )}
+          </div>
+          <button className="tb-theme" onClick={toggleTheme} aria-label="Toggle theme">
+            {theme === 'dark' ? (
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>
+            ) : (
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>
+            )}
+          </button>
+        </div>
+      </header>
+      <div className="cm-root">
       <div className="cm-header">
         <h1>♞ Chessmaster AI 2.0</h1>
         <span className="phase">Phases 1–4 — coach support</span>
-        <span className="phase" style={{ borderColor: engineKind ? '#7fa650' : '#666' }}>
+        <span className={`phase${engineKind ? ' engine-on' : ''}`}>
           {engineKind === 'turbo'
             ? 'Turbo · Native Stockfish 19'
             : engineKind === 'browser'
@@ -685,6 +760,7 @@ export default function App() {
           />
         </div>
       )}
-    </div>
+      </div>
+    </>
   );
 }

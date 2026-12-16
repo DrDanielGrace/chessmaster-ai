@@ -74,7 +74,7 @@ export default function Board(props: {
                 y={row * S}
                 width={S}
                 height={S}
-                fill={isSel ? '#7fa650' : isLight ? '#f0d9b5' : '#b58863'}
+                fill={isSel ? '#93ADFF' : isLight ? '#EDE3CF' : '#9E7B5A'}
                 stroke={isHl ? '#e6c619' : 'none'}
                 strokeWidth={isHl ? 8 : 0}
               />
@@ -83,12 +83,12 @@ export default function Board(props: {
               )}
               <PieceAtSquare sq={sq} pieces={props.pieces} orientation={props.orientation} />
               {col === 0 && (
-                <text x={col * S + 8} y={row * S + 26} fontSize={24} fill={isLight ? '#b58863' : '#f0d9b5'} opacity={0.95} pointerEvents="none">
+                <text x={col * S + 8} y={row * S + 26} fontSize={24} fill={isLight ? '#9E7B5A' : '#EDE3CF'} opacity={0.95} pointerEvents="none">
                   {sq[1]}
                 </text>
               )}
               {row === 7 && (
-                <text x={col * S + S - 22} y={row * S + S - 8} fontSize={24} fill={isLight ? '#b58863' : '#f0d9b5'} opacity={0.95} pointerEvents="none">
+                <text x={col * S + S - 22} y={row * S + S - 8} fontSize={24} fill={isLight ? '#9E7B5A' : '#EDE3CF'} opacity={0.95} pointerEvents="none">
                   {sq[0]}
                 </text>
               )}

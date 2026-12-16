@@ -198,7 +198,7 @@ export default function ReviewPanel(props: {
   }
 
   const labelColor: Record<string, string> = {
-    best: '#9ccc65', good: '#9ccc65', inaccuracy: '#e6c619', mistake: '#ef9c4a', blunder: '#e05252', 'missed-mate': '#e05252'
+    best: '#3FB96B', good: '#3FB96B', inaccuracy: '#FFD092', mistake: '#E59822', blunder: '#F0958A', 'missed-mate': '#F0958A'
   };
 
   return (
@@ -257,7 +257,7 @@ export default function ReviewPanel(props: {
         value={pgn}
         onChange={(e) => setPgn(e.target.value)}
         rows={7}
-        style={{ width: '100%', marginTop: 8, background: '#141210', color: '#e8e3d9', border: '1px solid #4a443c', borderRadius: 8, padding: 8, fontFamily: 'monospace', fontSize: 12 }}
+        style={{ width: '100%', marginTop: 8, background: '#1A202B', color: '#F4F1EB', border: '1px solid #2F3A4F', borderRadius: 8, padding: 8, fontFamily: 'monospace', fontSize: 12 }}
       />
       <div className="cm-row">
         <label>Depth<input type="number" min={6} max={20} value={depth} onChange={(e) => setDepth(Number(e.target.value))} /></label>
@@ -330,7 +330,7 @@ function EvalTimeline(props: { points: TimelinePoint[]; onJump: (ply: number) =>
   const mid = y(0);
   const path = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(p.whiteCp).toFixed(1)}`).join(' ');
   const dotColor: Record<string, string> = {
-    blunder: '#e05252', 'missed-mate': '#e05252', mistake: '#ef9c4a', inaccuracy: '#e6c619'
+    blunder: '#F0958A', 'missed-mate': '#F0958A', mistake: '#E59822', inaccuracy: '#FFD092'
   };
   return (
     <div className="cm-line" style={{ padding: '6px 4px' }}>
@@ -340,10 +340,10 @@ function EvalTimeline(props: { points: TimelinePoint[]; onJump: (ply: number) =>
         width="100%"
         height={TIMELINE_H}
         preserveAspectRatio="none"
-        style={{ display: 'block', background: '#141210', borderRadius: 6, border: '1px solid #4a443c' }}
+        style={{ display: 'block', background: '#1A202B', borderRadius: 6, border: '1px solid #2F3A4F' }}
       >
-        <line x1={0} y1={mid} x2={w} y2={mid} stroke="#4a443c" strokeDasharray="3 3" />
-        <path d={path} fill="none" stroke="#9ccc65" strokeWidth={1.6} />
+        <line x1={0} y1={mid} x2={w} y2={mid} stroke="#2F3A4F" strokeDasharray="3 3" />
+        <path d={path} fill="none" stroke="#93ADFF" strokeWidth={1.6} />
         {pts.map((p, i) => {
           const c = dotColor[p.label];
           return (
@@ -352,7 +352,7 @@ function EvalTimeline(props: { points: TimelinePoint[]; onJump: (ply: number) =>
               cx={x(i)}
               cy={y(p.whiteCp)}
               r={c ? 3.4 : 1.8}
-              fill={c || '#7d766c'}
+              fill={c || '#9BA7BE'}
               style={{ cursor: 'pointer' }}
               onClick={() => props.onJump(p.ply)}
             >
