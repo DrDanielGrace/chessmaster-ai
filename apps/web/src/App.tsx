@@ -468,7 +468,7 @@ export default function App() {
             <path d="M44 4.5A10.5 10.5 0 0 1 54.5 15" fill="none" stroke="url(#cg-gold-grad)" strokeWidth="2.4" strokeLinecap="round" />
             <circle cx="54.5" cy="15" r="3" fill="url(#cg-gold-grad)" />
           </svg>
-          <span className="tb-wordmark">Creative Grace <span className="tb-pill">Game Lab · Chessmaster</span></span>
+          <span className="tb-wordmark"><span className="tb-brand-name">Creative Grace</span> <span className="tb-pill">Chessmaster</span></span>
         </a>
         <div className="tb-right">
           <a className="tb-link" href="../">Game Lab</a>
