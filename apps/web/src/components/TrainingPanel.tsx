@@ -3,14 +3,17 @@
 import { useState } from 'react';
 import { MODE_INFO, type CoachMode } from '../coach/explain';
 import {
+  getDueQueue,
   getGames,
   getMode,
   getProfile,
   getQueue,
+  loadStarterDrills,
   removeQueueItem,
   setMode,
   weaknessRanking,
-  type JsonStore
+  type JsonStore,
+  type RetryItem
 } from '../coach/storage';
 
 const TRAINING_BLURB: Record<string, string> = {
@@ -44,6 +47,17 @@ export default function TrainingPanel(props: {
   }
 
   const accuracies = games.filter((g) => g.accuracy !== null).slice(0, 10).reverse();
+  const due = getDueQueue(props.store);
+
+  function dueBadge(q: RetryItem): string {
+    if (q.nextDue) {
+      const ms = Date.parse(q.nextDue) - Date.now();
+      if (ms <= 0) return 'due now';
+      const d = Math.ceil(ms / 86400000);
+      return `due in ${d}d`;
+    }
+    return 'due now';
+  }
 
   return (
     <div>
@@ -84,13 +98,32 @@ export default function TrainingPanel(props: {
         )}
       </div>
 
-      <h2>Practice queue ({queue.length})</h2>
-      <div className="cm-fen">Difficult positions from your own games and retries. Unsolved items stay here until you crack them.</div>
-      {queue.length === 0 && <div className="cm-line">Queue empty. Blunders and missed wins from game reviews land here automatically.</div>}
+      <h2>Practice queue ({queue.length}) — {due.length} due now</h2>
+      <div className="cm-fen">Difficult positions from your own games and retries — resurfaced by spaced repetition until they stick.</div>
+      <div className="cm-row">
+        {due.length > 0 && (
+          <button className="primary" onClick={() => {
+            const q = due[0];
+            props.onRetry(q.fen, q.bestUci, q.bestSan, q.source);
+          }}>
+            Start next due drill ({due[0].bestSan})
+          </button>
+        )}
+        {queue.length === 0 && (
+          <button className="primary" onClick={() => { loadStarterDrills(props.store); props.onMode(mode); }}>
+            Load starter drills
+          </button>
+        )}
+      </div>
+      {queue.length === 0 && <div className="cm-line">Queue empty. Blunders and missed wins from game reviews land here automatically — or load the starter drills above.</div>}
       <div className="cm-lines">
         {queue.map((q) => (
           <div className="cm-line" key={q.id}>
-            <b>{q.bestSan}</b> <span className="pv">({q.category} · from {q.source} · {q.solved}/{q.attempts} solved)</span>
+            <b>{q.bestSan}</b>{' '}
+            <span className="pv">
+              ({q.category} · from {q.source} · {q.solved}/{q.attempts} solved
+              {(q.streak ?? 0) > 0 ? ` · streak ${q.streak}` : ''} · {dueBadge(q)})
+            </span>
             <div className="cm-row" style={{ margin: '6px 0 0' }}>
               <button onClick={() => props.onRetry(q.fen, q.bestUci, q.bestSan, q.source)}>Practise</button>
               <button onClick={() => { removeQueueItem(props.store, q.id); props.onMode(mode); }}>Remove</button>

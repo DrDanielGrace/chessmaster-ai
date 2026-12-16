@@ -8,10 +8,13 @@ import {
   checkHealth,
   evalToWhiteShare,
   formatScore,
+  getLastEngineKind,
   getSettings,
   parseUci,
   saveSettings,
-  type AnalyzeResult
+  type AnalyzeResult,
+  type EngineKind,
+  type EngineMode
 } from './engine-client';
 import { PIECE_VALUE, applyUci, computeFacts, isUciLegal, uciToSan } from './coach/tactics';
 import { MODE_INFO, buildExplanation, describeContinuation, type CoachMode, type Explanation } from './coach/explain';
@@ -68,6 +71,7 @@ export default function App() {
   const [statusKind, setStatusKind] = useState<'info' | 'good' | 'bad'>('info');
   const [history, setHistory] = useState<string[]>([]);
   const [engineOk, setEngineOk] = useState<boolean | null>(null);
+  const [engineKind, setEngineKind] = useState<EngineKind | null>(null);
   const [autoAnalyse, setAutoAnalyse] = useState(false);
   const [settings, setSettings] = useState(getSettings());
   const [showSettings, setShowSettings] = useState(false);
@@ -236,10 +240,11 @@ export default function App() {
   async function runAnalysis() {
     if (retry) return;
     setAnalyzing(true);
-    setStatus('Asking local Stockfish…');
+    setStatus('Asking Stockfish…');
     setStatusKind('info');
     try {
       const res = await analyzePosition(chess.fen());
+      setEngineKind(getLastEngineKind());
       setResult(res);
       const defensive = chess.inCheck();
       const mainColor = defensive ? '#4a90d9' : '#39c26d';
@@ -419,8 +424,12 @@ export default function App() {
       <div className="cm-header">
         <h1>♞ Chessmaster AI 2.0</h1>
         <span className="phase">Phases 1–4 — coach support</span>
-        <span className="phase" style={{ borderColor: engineOk ? '#7fa650' : '#666' }}>
-          engine: {engineOk === null ? 'not checked' : engineOk ? 'reachable' : 'offline'}
+        <span className="phase" style={{ borderColor: engineKind ? '#7fa650' : '#666' }}>
+          {engineKind === 'turbo'
+            ? 'Turbo · Native Stockfish 19'
+            : engineKind === 'browser'
+              ? 'Browser · Stockfish WASM'
+              : 'engine: not checked'}
         </span>
         <span className="phase">{MODE_INFO[mode].title}</span>
       </div>
@@ -617,6 +626,13 @@ export default function App() {
           </div>
           {showSettings && (
             <div className="cm-settings">
+              <label className="full">Engine mode
+                <select value={settings.engineMode} onChange={(e) => setSettings({ ...settings, engineMode: e.target.value as EngineMode })} style={{ width: '100%' }}>
+                  <option value="auto">Auto — Turbo if running, else Browser WASM</option>
+                  <option value="browser">Browser WASM — zero install, no setup</option>
+                  <option value="turbo">Local Turbo — native Stockfish 19 bridge</option>
+                </select>
+              </label>
               <label className="full">Engine URL<input value={settings.base} onChange={(e) => setSettings({ ...settings, base: e.target.value })} style={{ width: '100%' }} /></label>
               <label className="full">Token (from `npm run engine` output)<input value={settings.token} onChange={(e) => setSettings({ ...settings, token: e.target.value })} style={{ width: '100%' }} type="password" /></label>
               <label>Depth<input type="number" min={1} max={30} value={settings.depth} onChange={(e) => setSettings({ ...settings, depth: Number(e.target.value) })} /></label>
@@ -636,7 +652,7 @@ export default function App() {
             </div>
           )}
           <h3>Privacy</h3>
-          <div className="cm-fen">Engine runs on your Mac (127.0.0.1). Token-protected. No games leave your machine. No telemetry.</div>
+          <div className="cm-fen">Analysis runs either in your browser (Stockfish WASM — zero install) or on your Mac via the local Turbo bridge (127.0.0.1, token-protected). No games leave your machine. No telemetry.</div>
         </div>
       </div>
       )}

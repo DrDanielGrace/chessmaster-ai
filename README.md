@@ -1,176 +1,102 @@
-# ♞ Chessmaster AI 2.0 — Phases 1–5 complete
+# Chessmaster AI 2.0 — Zero-Install Edition
 
-Local-first chess coach. Practice board, game review, training dashboard and a
-minimal Chrome extension shell. **No live assistance features exist (by design).**
+Local-first chess coach: practice board, completed-game review, spaced-repetition
+blunder drills, and a minimal Chrome extension shell. Runs entirely on your
+machine. **No live-game assistance exists or ever will (by design).**
 
-## Verified facts
+## What's new in 2.0
 
-- **Stockfish 19** is the current official release (5 Sept 2026, official-stockfish/Stockfish tag `sf_19`). Native `stockfish-macos-universal` binary verified on Apple M3 Pro (arm64): `id name Stockfish 19`.
-- **Why a local engine process instead of in-browser WASM (trade-off):**
-  - Native ARM binary = full strength on Apple Silicon, no 94 MB WASM download.
-  - Chrome MV3 restricts `SharedArrayBuffer`/threads needed by the strong multi-threaded WASM build; single-threaded WASM is weaker.
-  - A `127.0.0.1`-only bridge with a bearer token keeps everything on your machine and is simpler to test accurately.
-  - Cost: you run `npm run dev:all` (one command) so the engine sidecar is up.
+- **Zero-install engine:** Stockfish 19 lite runs as a single-threaded WASM
+  build inside a Web Worker (`stockfish@19.0.1`, bundled via
+  `apps/web/public/engine/`). No server, no token, no SharedArrayBuffer — it
+  works on any static host.
+- **Auto engine selection:** the client health-checks the local Turbo bridge
+  (`127.0.0.1:28511`, 400 ms timeout + bearer auth probe). Reachable and
+  authorized -> **Turbo · Native Stockfish 19**; otherwise -> **Browser ·
+  Stockfish WASM** with zero error banners. Power users can force
+  Auto / Browser WASM / Local Turbo in Settings.
+- **1-click game import:** fetch your latest 10 completed games from Lichess
+  (`api/games/user`) or Chess.com (`pub/player/.../games/archives`) — public
+  APIs, no credentials. Plus 3 built-in instructional games (Opera Game,
+  Blunder Study, Endgame) for instant review.
+- **Evaluation timeline:** an SVG chart of White's advantage across every
+  reviewed ply with blunder/mistake markers; click any point to jump to it.
+- **Spaced repetition:** "Retry your blunders" items use a 1-3-7-14-30 day
+  interval schedule; misses reschedule immediately. A due-now counter, next-due
+  CTA, streak badges, and 3 verified starter drills are built in.
 
 ## Architecture
 
 ```
-apps/web            Vite + React + TypeScript + chess.js (board, rules, arrows, eval bar)
-apps/web/src/coach  tactics.ts (grounded facts) · explain.ts (UK-English coach)
-                    review.ts (mistake classification) · storage.ts (local memory)
-apps/web/src/components  Board · ReviewPanel (PGN) · TrainingPanel (dashboard)
-packages/engine     Node bridge → native Stockfish 19 over UCI (localhost:28511, token auth)
-extension/          Chrome MV3 shell (popup + side panel), minimal permissions
-scripts/            real tests: test-phase1 (rules), test-engine (UCI vs binary),
-                    test-coach (explanation accuracy), test-extension (guardrails)
+apps/web            Vite + React + TypeScript + chess.js
+  src/wasm-engine.ts      UCI line parser + serialized Web Worker wrapper
+                          (same AnalyzeResult shape as the Turbo bridge)
+  src/engine-client.ts    backend resolution (auto/browser/turbo), settings,
+                          score + UCI helpers
+  src/coach/              tactics.ts (grounded facts) · explain.ts (coach voice)
+                          review.ts (mistake classification)
+                          storage.ts (local memory + SRS retry queue + starter drills)
+                          importers.ts (Lichess ndjson / Chess.com archive)
+                          samples.ts (3 built-in instructional PGNs)
+  src/components/         Board · ReviewPanel (import strip + eval timeline)
+                          TrainingPanel (SRS practice queue)
+  public/engine/          stockfish-19-lite-single.{js,wasm} — copied from
+                          node_modules by scripts/copy-engine-assets.mjs
+                          (predev/prebuild hooks)
+packages/engine     Optional local Turbo bridge -> native Stockfish 19 over
+                    UCI (127.0.0.1:28511, bearer token, CORS localhost-only)
+extension/          Chrome MV3 shell (popup + side panel). Permissions:
+                    sidePanel + storage only; host permissions localhost-only;
+                    CSP allows wasm-unsafe-eval so the WASM engine runs inside
+                    the extension too.
+scripts/            test-phase1 (rules) · test-engine (UCI vs native binary)
+                    test-coach (explanation grounding) · test-v2 (2.0 suites)
+                    test-extension (anti-cheat guardrails)
 ```
 
-- `chess.js` = legal moves only. Every engine suggestion is validated against legal
-  moves before an arrow is drawn (`isUciLegal` gate).
-- Explanations only cite checks, captures, hanging pieces and safety facts computed
-  from the position. Referenced moves are asserted legal in tests. If the engine's
-  idea is unclear, the coach says so.
-- Coaching modes change wording/emphasis only — all modes recommend the same move
-  (tested).
-- Privacy: engine + games stay on your Mac. CORS allows only `127.0.0.1/localhost`
-  and `chrome-extension://`. Token file `~/.config/chessmaster/token` (0600).
-  Training data lives in browser local storage. No telemetry.
-
-## Install (no admin password needed)
-
-Node 20 + Stockfish 19 live under `~/.local/` (Homebrew was not needed).
-Add to your shell once (`~/.zshrc`):
+## Install & run
 
 ```sh
-export PATH="$HOME/.local/bin:$HOME/.local/tools/node/bin:$PATH"
-```
-
-Then:
-
-```sh
-cd "/Users/danielgrace/Documents/Software Engineering/OpenCode/chessmaster-ai"
-export PATH="$HOME/.local/bin:$HOME/.local/tools/node/bin:$PATH"
 npm install
+npm run dev:web     # http://127.0.0.1:28510/ — engine works immediately (WASM)
 ```
 
-## Run
+Optional Turbo mode (full-strength native engine, deeper analysis):
 
 ```sh
-npm run dev:all
-# web UI:  http://127.0.0.1:28510/
-# engine:  http://127.0.0.1:28511 (token printed in terminal)
+npm run engine      # starts the 127.0.0.1:28511 bridge, prints TOKEN=
+# paste the token into Settings -> Token -> Save
 ```
-
-Paste the printed `TOKEN=` into the web UI **Settings → Token → Save**.
-Press **Test engine**, then **Analyse (Stockfish)**.
-
-Tabs: **Practice board** (analysis, explanations, opponent replies, retries) ·
-**Game review** (paste completed-game PGN, incl. from your Chess.com archive) ·
-**Training & dashboard** (modes, weaknesses, practice queue).
 
 ## Test
 
 ```sh
-npm run test:all   # 34 checks: 12 rules + 5 engine + 9 coach + 8 extension
+npm run test:all    # phase1 rules + native-engine + coach + v2 + extension guardrails
+npm run test:v2     # just the 2.0 suites (UCI parity, importers, SRS, fallback)
 ```
 
-## Chrome extension (Phase 5)
+## Static deploy
 
-```sh
-npm run build:web && npm run package:extension
-```
+`npm run build:web` produces `apps/web/dist/` — a fully static bundle
+containing the WASM worker (`dist/engine/`). Deploy the folder to any static
+host (e.g. chess.creativegrace.tech); no headers or server logic are needed.
 
-Load `extension/dist/` via `chrome://extensions` → Developer mode → Load unpacked.
-Guardrails (tested): MV3, no content scripts, permissions only `sidePanel`+`storage`,
-hosts local-only, zero chess.com access. Chess.com support = analysing
-user-pasted completed PGNs only.
+## Anti-cheat guarantee
 
-## Colours
+The Chrome extension never gains live-game assistance:
 
-- 🟩 green = recommended move · 🔵 blue = defensive move (in check)
-- 🟥 red dashed = opponent check / loose piece (local scan, not a prediction)
-- 🟨 yellow = key squares · eval bar = engine score for side to move
+- No content scripts — it cannot touch chess.com, lichess.org, or any page.
+- Permissions are `sidePanel` + `storage` only; host access is localhost-only.
+- `scripts/test-extension.mjs` fails CI if any of this changes.
+- Online play support = analysing completed, user-imported PGNs only.
 
 ## Honest limits
 
+- Browser WASM is single-threaded (depth capped at 14) — fine for review and
+  drills; Turbo mode is the strong option for deep analysis.
 - Promotion auto-queens (choice UI not built).
-- Opponent replies are engine-checked at reduced depth — strong, but not predictions
-  of what a human will play; the UI says this everywhere.
-- Review speed ≈ 2 engine calls per move; long games take minutes (tune ms/move).
-- No Leela Chess Zero yet (optional later phase, never required).
-- No paid APIs, no accounts, no cloud — by design.
-
-## Verified facts
-
-- **Stockfish 19** is the current official release (5 Sept 2026, official-stockfish/Stockfish tag `sf_19`). Native `stockfish-macos-universal` binary verified on this Mac (Apple M3 Pro, arm64): `id name Stockfish 19`.
-- **Why a local engine process instead of in-browser WASM (trade-off):**
-  - Native ARM binary = full strength on Apple Silicon, no 94 MB WASM download.
-  - Chrome MV3 restricts `SharedArrayBuffer`/threads needed by the strong multi-threaded WASM build; single-threaded WASM is weaker.
-  - A `127.0.0.1`-only bridge with a bearer token keeps everything on your machine and is simpler to test accurately.
-  - Cost: you run `npm run dev:all` (one command) so the engine sidecar is up. WASM remains a possible later option.
-
-## Architecture
-
-```
-apps/web          Vite + React + TypeScript + chess.js (board, rules, arrows, eval bar)
-packages/engine   Node bridge → native Stockfish 19 over UCI (localhost:28511, token auth)
-extension/        Chrome MV3 shell (popup + side panel), minimal permissions
-scripts/          real tests (no mocks): test-phase1 (rules), test-engine (UCI vs binary)
-```
-
-- `chess.js` = legal moves only. The engine never moves pieces directly; every engine
-  suggestion is validated against legal moves before an arrow is drawn.
-- Privacy: engine + games stay on your Mac. CORS allows only `127.0.0.1/localhost`
-  and `chrome-extension://`. Token file `~/.config/chessmaster/token` (0600). No telemetry.
-
-## Install (no admin password needed)
-
-Tools were installed locally (no sudo): Node 20 + Stockfish 19 under `~/.local/`.
-Add to your shell once (`~/.zshrc`):
-
-```sh
-export PATH="$HOME/.local/bin:$HOME/.local/tools/node/bin:$PATH"
-```
-
-Then:
-
-```sh
-cd "/Users/danielgrace/Documents/Software Engineering/OpenCode/chessmaster-ai"
-export PATH="$HOME/.local/bin:$HOME/.local/tools/node/bin:$PATH"
-npm install
-```
-
-## Run
-
-```sh
-npm run dev:all
-# web UI:  http://127.0.0.1:28510/
-# engine:  http://127.0.0.1:28511 (token printed in terminal)
-```
-
-Paste the printed `TOKEN=` into the web UI **Settings → Token → Save**.
-Press **Test engine**, then **Analyse (Stockfish)**.
-
-## Test
-
-```sh
-npm run test:phase1
-```
-
-Covers: 20 opening moves, illegal rejection, kingside castling, en passant,
-promotion, Fool's mate + Scholar's mate, stalemate/draws, undo, FEN round-trip,
-engine identity (must say `Stockfish 19`), mate-in-1, startpos sanity, MultiPV.
-
-## Colours
-
-- 🟩 green = recommended move · 🔵 blue = defensive move (in check)
-- 🟥 red dashed = opponent capture/check idea (local legal-move scan, not a prediction)
-- 🟨 yellow = key squares · eval bar = engine score for side to move
-
-## Honest limits (Phase 1)
-
-- Promotion auto-queens (choice UI later).
-- Opponent prediction = engine alternative lines + local capture scan; full interactive
-  move-tree, coaching explanations, PGN review, training and dashboard are Phases 2–4.
-- Chrome extension = launcher shell; website integrations come only in Phase 5 after
-  the practice system is proven, and live human-game assistance will never be added.
+- Opponent replies are engine-checked at reduced depth — strong, but not
+  predictions of what a human will play; the UI says so everywhere.
+- Review speed ~2 engine calls per move; long games take minutes in WASM
+  (tune ms/move).
+- No paid APIs, no accounts, no cloud, no telemetry — by design.

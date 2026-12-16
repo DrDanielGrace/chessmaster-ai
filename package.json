@@ -13,8 +13,9 @@
     "dev:all": "node scripts/dev-all.mjs",
     "test:phase1": "node scripts/test-phase1.mjs && node scripts/test-engine.mjs",
     "test:coach": "tsx scripts/test-coach.ts",
+    "test:v2": "tsx scripts/test-v2.ts",
     "test:extension": "node scripts/test-extension.mjs",
-    "test:all": "npm run test:phase1 && npm run test:coach && npm run test:extension",
+    "test:all": "npm run test:phase1 && npm run test:coach && npm run test:v2 && npm run test:extension",
     "package:extension": "node scripts/package-extension.mjs"
   }
 }

@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { Chess } from 'chess.js';
 import { analyzePosition, getSettings } from '../engine-client';
+import { fetchChessComGames, fetchLichessGames, type ImportedGame } from '../coach/importers';
+import { SAMPLE_GAMES } from '../coach/samples';
 import { uciToSan } from '../coach/tactics';
 import {
   MISTAKE_CATEGORY,
@@ -27,6 +29,12 @@ const SAMPLE_PGN = `[White "You"]
 
 1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0`;
 
+interface TimelinePoint {
+  ply: number;
+  whiteCp: number;
+  label: string;
+}
+
 export default function ReviewPanel(props: {
   store: JsonStore;
   onInspect: (fen: string, bestUci: string | null, label: string) => void;
@@ -43,7 +51,41 @@ export default function ReviewPanel(props: {
   const [sans, setSans] = useState<string[]>([]);
   const [accuracy, setAccuracy] = useState<number | null>(null);
   const [cancelled, setCancelled] = useState(false);
+  const [timeline, setTimeline] = useState<TimelinePoint[]>([]);
+  const [importSource, setImportSource] = useState<'lichess' | 'chesscom'>('lichess');
+  const [importUser, setImportUser] = useState('');
+  const [importBusy, setImportBusy] = useState(false);
+  const [importError, setImportError] = useState('');
+  const [importedGames, setImportedGames] = useState<ImportedGame[]>([]);
   const cancelRef = { current: false };
+
+  async function runImport() {
+    const u = importUser.trim();
+    if (!u || importBusy) return;
+    setImportBusy(true);
+    setImportError('');
+    setImportedGames([]);
+    try {
+      const games =
+        importSource === 'lichess'
+          ? await fetchLichessGames(u, 10)
+          : await fetchChessComGames(u, 10);
+      setImportedGames(games);
+      if (!games.length) setImportError('No completed games with PGN found in the latest archive.');
+    } catch (e) {
+      setImportError(String((e as Error).message || e));
+    } finally {
+      setImportBusy(false);
+    }
+  }
+
+  function loadGame(g: ImportedGame) {
+    setPgn(g.pgn);
+    setError('');
+    setRows([]);
+    setTimeline([]);
+    setAccuracy(null);
+  }
 
   async function runReview() {
     setError('');
@@ -65,6 +107,7 @@ export default function ReviewPanel(props: {
     cancelRef.current = false;
     const s = getSettings();
     const out: ClassifiedMove[] = [];
+    const points: TimelinePoint[] = [];
     try {
       const pos = new Chess();
       for (let i = 0; i < total; i++) {
@@ -109,7 +152,11 @@ export default function ReviewPanel(props: {
         }
         const label = classifyLoss(lossCp, hadMate, playedMate || playedUci === bestUci);
         out.push({ ply: i + 1, playedSan: played.san, bestSan, lossCp, label, hadMateIn });
+        // Timeline uses true white-relative cp: UCI scores are side-to-move.
+        const whiteCp = l1 ? (mover === 'w' ? lineToWhiteCp(l1.scoreType, l1.score) : -lineToWhiteCp(l1.scoreType, l1.score)) : 0;
+        points.push({ ply: i + 1, whiteCp, label });
         setRows([...out]);
+        setTimeline([...points]);
       }
     } catch (e) {
       setError(String((e as Error).message));
@@ -162,6 +209,50 @@ export default function ReviewPanel(props: {
         archive (Profile → Archive → Share → copy PGN). This coach never connects to live
         games and cannot assist during play.
       </div>
+
+      <h3>Import completed games</h3>
+      <div className="cm-row">
+        <select value={importSource} onChange={(e) => setImportSource(e.target.value as 'lichess' | 'chesscom')}>
+          <option value="lichess">Lichess</option>
+          <option value="chesscom">Chess.com</option>
+        </select>
+        <input
+          value={importUser}
+          onChange={(e) => setImportUser(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') void runImport(); }}
+          placeholder="username"
+          style={{ flex: 1, minWidth: 120 }}
+        />
+        <button onClick={runImport} disabled={importBusy || !importUser.trim()}>
+          {importBusy ? 'Fetching…' : 'Fetch games'}
+        </button>
+      </div>
+      {importError && <div className="cm-status bad">{importError}</div>}
+      {importedGames.length > 0 && (
+        <div className="cm-lines">
+          {importedGames.map((g) => (
+            <div className="cm-line" key={g.id}>
+              <button
+                onClick={() => loadGame(g)}
+                title={g.url}
+                style={{ textAlign: 'left', width: '100%' }}
+              >
+                <b>{g.white}</b> vs <b>{g.black}</b> · {g.result}
+                <span className="pv"> {g.timeClass}{g.date ? ` · ${g.date}` : ''} — click to load</span>
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="cm-row" style={{ marginTop: 8 }}>
+        {SAMPLE_GAMES.map((g) => (
+          <button key={g.id} title={g.note} onClick={() => { setPgn(g.pgn); setError(''); setRows([]); setTimeline([]); setAccuracy(null); }}>
+            {g.title}
+          </button>
+        ))}
+      </div>
+
       <textarea
         value={pgn}
         onChange={(e) => setPgn(e.target.value)}
@@ -183,6 +274,15 @@ export default function ReviewPanel(props: {
           Accuracy {accuracy}% · {rows.filter((r) => r.label === 'blunder' || r.label === 'missed-mate').length} serious errors.
           Serious errors were added to your practice queue in the Training tab.
         </div>
+      )}
+      {timeline.length > 0 && (
+        <EvalTimeline
+          points={timeline}
+          onJump={(ply) => {
+            const fen = fenAfterPlies(sans, ply);
+            props.onInspect(fen, null, `Ply ${ply}`);
+          }}
+        />
       )}
       {rows.length > 0 && (
         <div className="cm-lines">
@@ -210,6 +310,57 @@ export default function ReviewPanel(props: {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+const TIMELINE_H = 72;
+const TIMELINE_PAD = 8;
+const TIMELINE_CAP = 1000; // cp clamp: +-10 pawns
+
+function EvalTimeline(props: { points: TimelinePoint[]; onJump: (ply: number) => void }) {
+  const pts = props.points;
+  const w = Math.max(pts.length * 10, 60);
+  const y = (cp: number) => {
+    const v = Math.max(-TIMELINE_CAP, Math.min(TIMELINE_CAP, cp));
+    return TIMELINE_PAD + ((TIMELINE_CAP - v) / (2 * TIMELINE_CAP)) * (TIMELINE_H - 2 * TIMELINE_PAD);
+  };
+  const x = (i: number) =>
+    TIMELINE_PAD + (pts.length === 1 ? (w - 2 * TIMELINE_PAD) / 2 : (i * (w - 2 * TIMELINE_PAD)) / (pts.length - 1));
+  const mid = y(0);
+  const path = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${y(p.whiteCp).toFixed(1)}`).join(' ');
+  const dotColor: Record<string, string> = {
+    blunder: '#e05252', 'missed-mate': '#e05252', mistake: '#ef9c4a', inaccuracy: '#e6c619'
+  };
+  return (
+    <div className="cm-line" style={{ padding: '6px 4px' }}>
+      <div className="pv" style={{ marginBottom: 4 }}>Evaluation timeline (White advantage — click to jump to a ply)</div>
+      <svg
+        viewBox={`0 0 ${w} ${TIMELINE_H}`}
+        width="100%"
+        height={TIMELINE_H}
+        preserveAspectRatio="none"
+        style={{ display: 'block', background: '#141210', borderRadius: 6, border: '1px solid #4a443c' }}
+      >
+        <line x1={0} y1={mid} x2={w} y2={mid} stroke="#4a443c" strokeDasharray="3 3" />
+        <path d={path} fill="none" stroke="#9ccc65" strokeWidth={1.6} />
+        {pts.map((p, i) => {
+          const c = dotColor[p.label];
+          return (
+            <circle
+              key={p.ply}
+              cx={x(i)}
+              cy={y(p.whiteCp)}
+              r={c ? 3.4 : 1.8}
+              fill={c || '#7d766c'}
+              style={{ cursor: 'pointer' }}
+              onClick={() => props.onJump(p.ply)}
+            >
+              <title>{`Ply ${p.ply} — ${(p.whiteCp / 100).toFixed(2)} pawns for White${c ? ` (${p.label})` : ''}`}</title>
+            </circle>
+          );
+        })}
+      </svg>
     </div>
   );
 }

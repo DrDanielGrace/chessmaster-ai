@@ -5,3 +5,6 @@ build/
 .env.*
 .DS_Store
 *.log
+
+# Copied from node_modules at build/dev time (scripts/copy-engine-assets.mjs)
+apps/web/public/engine/
