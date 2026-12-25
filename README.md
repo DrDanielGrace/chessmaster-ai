@@ -1,5 +1,7 @@
 # Chessmaster AI 2.0 — Zero-Install Edition
 
+![OSS Club · Winter ’27](./oss-club-light.svg)
+
 Local-first chess coach: practice board, completed-game review, spaced-repetition
 blunder drills, and a minimal Chrome extension shell. Runs entirely on your
 machine. **No live-game assistance exists or ever will (by design).**
